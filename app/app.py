@@ -6,36 +6,23 @@ from flask import Flask, jsonify, request
 
 app = Flask(__name__)
 
-# --- Configuración de la Base de Datos (CORREGIDA) ---
-
 def read_secret(secret_name_env_var):
-    """Lee el contenido de un archivo de secreto de Docker."""
     secret_path = os.environ.get(secret_name_env_var)
     if not secret_path:
-        print(f"Error: Variable de entorno {secret_name_env_var} no definida.")
         return None
     try:
         with open(secret_path, 'r') as f:
-            # .strip() elimina saltos de línea o espacios
-            return f.read().strip() 
+            return f.read().strip()
     except IOError as e:
         print(f"Error al leer el secreto {secret_path}: {e}")
         return None
 
-# Leemos las variables de entorno que nos da docker-compose
 DB_NAME = read_secret('DB_NAME_FILE')
-DB_USER = read_secret('DB_USER_FILE') # Esto leerá 'postgres' del archivo
-DB_PASS = read_secret('DB_PASS_FILE') # Esto leerá la contraseña
+DB_USER = read_secret('DB_USER_FILE')
+DB_PASS = read_secret('DB_PASS_FILE')
 DB_HOST = os.environ.get('DB_HOST', 'db')
 
-# Verificación de que los secretos se leyeron bien
-if not all([DB_NAME, DB_USER, DB_PASS]):
-    print("Error crítico: Faltan una o más configuraciones de base de datos (DB_NAME, DB_USER, DB_PASS).")
-    
-# --- El resto del código es el mismo ---
-
 def get_db_connection():
-    """Establece conexión con la base de datos."""
     conn = None
     try:
         conn = psycopg2.connect(
@@ -50,8 +37,6 @@ def get_db_connection():
     return conn
 
 def init_db():
-    """Inicializa la BBDD y crea la tabla si no existe."""
-    
     create_table_query = """
     CREATE TABLE IF NOT EXISTS productos (
         sku VARCHAR(50) PRIMARY KEY,
@@ -59,19 +44,16 @@ def init_db():
         stock INTEGER NOT NULL DEFAULT 0
     );
     """
-    
     conn = None
     while conn is None:
         conn = get_db_connection()
         if conn is None:
-            print("Esperando a que la base de datos esté disponible...")
             time.sleep(2)
-            
+    
     try:
         with conn.cursor() as cur:
             cur.execute(create_table_query)
             conn.commit()
-            print("Tabla 'productos' verificada/creada con éxito.")
     except Exception as e:
         print(f"Error al crear la tabla: {e}")
     finally:
@@ -200,6 +182,5 @@ def health_check():
         return jsonify(status="ERROR", message=f"Error interno: {e}"), 500
 
 if __name__ == '__main__':
-    print("Iniciando servicio de inventario...")
     init_db()
     app.run(host='0.0.0.0', port=5000)

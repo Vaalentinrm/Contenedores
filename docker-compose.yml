@@ -2,19 +2,17 @@ services:
   web:
     build: ./app
     ports:
-      - "8080:5000"
+      - "80:5000" # O "8080:5000", lo que prefieras
     networks:
       - app-net
     environment:
       DB_NAME_FILE: /run/secrets/db_name
       DB_USER_FILE: /run/secrets/db_user
-      # CORREGIDO: Apunta al secreto 'db_password' (singular)
       DB_PASS_FILE: /run/secrets/db_password
       DB_HOST: db
     secrets:
       - db_name
       - db_user
-      # CORREGIDO: El secreto se llama 'db_password' (singular)
       - db_password
     depends_on:
       db:
@@ -32,19 +30,20 @@ services:
     image: postgres:14-alpine
     environment:
       POSTGRES_DB_FILE: /run/secrets/db_name
-      # CORREGIDO: Apunta al secreto 'db_password' (singular)
       POSTGRES_PASSWORD_FILE: /run/secrets/db_password
+      POSTGRES_USER_FILE: /run/secrets/db_user
     secrets:
       - db_name
       - db_user
-      # CORREGIDO: El secreto se llama 'db_password' (singular)
       - db_password
     volumes:
       - postgres_data:/var/lib/postgresql/data
     networks:
       - app-net
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER:-postgres} -d $${POSTGRES_DB}"]
+      # --- ÚNICO CAMBIO AQUÍ ---
+      # Usamos los valores explícitos de tus secretos
+      test: ["CMD-SHELL", "pg_isready -U postgres -d inventario_db"]
       interval: 10s
       timeout: 5s
       retries: 5
@@ -63,8 +62,5 @@ secrets:
     file: ./secrets/db_name.txt
   db_user:
     file: ./secrets/db_user.txt
-  # CORREGIDO: El secreto 'db_password' (singular)
-  # apunta al archivo 'db_password.txt' (singular)
   db_password:
     file: ./secrets/db_password.txt
-
