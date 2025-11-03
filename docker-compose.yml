@@ -1,0 +1,70 @@
+services:
+  web:
+    build: ./app
+    ports:
+      - "8080:5000"
+    networks:
+      - app-net
+    environment:
+      DB_NAME_FILE: /run/secrets/db_name
+      DB_USER_FILE: /run/secrets/db_user
+      # CORREGIDO: Apunta al secreto 'db_password' (singular)
+      DB_PASS_FILE: /run/secrets/db_password
+      DB_HOST: db
+    secrets:
+      - db_name
+      - db_user
+      # CORREGIDO: El secreto se llama 'db_password' (singular)
+      - db_password
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:5000/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 15s
+    deploy:
+      replicas: 1
+
+  db:
+    image: postgres:14-alpine
+    environment:
+      POSTGRES_DB_FILE: /run/secrets/db_name
+      # CORREGIDO: Apunta al secreto 'db_password' (singular)
+      POSTGRES_PASSWORD_FILE: /run/secrets/db_password
+    secrets:
+      - db_name
+      - db_user
+      # CORREGIDO: El secreto se llama 'db_password' (singular)
+      - db_password
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    networks:
+      - app-net
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER:-postgres} -d $${POSTGRES_DB}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 5s
+
+volumes:
+  postgres_data:
+    driver: local
+
+networks:
+  app-net:
+    driver: bridge
+
+secrets:
+  db_name:
+    file: ./secrets/db_name.txt
+  db_user:
+    file: ./secrets/db_user.txt
+  # CORREGIDO: El secreto 'db_password' (singular)
+  # apunta al archivo 'db_password.txt' (singular)
+  db_password:
+    file: ./secrets/db_password.txt
+

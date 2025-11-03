@@ -1,0 +1,28 @@
+# ---- Etapa 1: Builder ----
+FROM python:3.10 AS builder
+
+WORKDIR /usr/src/app
+
+COPY requirements.txt ./
+
+RUN pip wheel --no-cache-dir --wheel-dir=/usr/src/app/wheels -r requirements.txt
+
+# ---- Etapa 2: Final ----
+FROM python:3.10-slim
+
+WORKDIR /usr/src/app
+
+RUN useradd --create-home appuser
+USER appuser
+
+COPY --from=builder /usr/src/app/wheels /wheels
+COPY --from=builder /usr/src/app/requirements.txt .
+RUN pip install --no-cache --find-links=/wheels -r requirements.txt
+
+COPY . .
+
+EXPOSE 5000
+
+ENV PYTHONUNBUFFERED 1
+
+CMD ["python", "app.py"]
